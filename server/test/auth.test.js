@@ -101,9 +101,14 @@ before(async () => {
   testApp.use(express.json({ limit: '2mb' }));
   testApp.get('/health', getHealthStatus);
   testApp.use('/api/v1', apiRoutes);
-  testApp.get('/__test/role', authenticate, requireRoles('admin'), (_req, res) => {
-    res.status(200).json({ success: true });
-  });
+  testApp.get(
+    '/__test/role',
+    authenticate,
+    requireRoles('hospital_admin'),
+    (_req, res) => {
+      res.status(200).json({ success: true });
+    }
+  );
   testApp.get(
     '/__test/patient/:patientId',
     authenticate,
@@ -127,6 +132,8 @@ before(async () => {
   );
   testApp.use(notFoundHandler);
   testApp.use(errorHandler);
+
+  assert.throws(() => requireRoles('super_admin'), TypeError);
 
   server = testApp.listen(0);
   await new Promise((resolve, reject) => {
@@ -198,7 +205,7 @@ test('authentication endpoints and authorization middleware enforce expected acc
       name: 'Synthetic Escalation',
       email: 'escalation@example.invalid',
       password: 'Test-only-Password-948!',
-      role: 'superadmin',
+      role: 'super_admin',
     },
   });
   assert.equal(escalatedRegistration.status, 400);
@@ -255,10 +262,12 @@ test('authentication endpoints and authorization middleware enforce expected acc
   assert.equal(patientDenied.status, 403);
 
   const tenantUser = await createUser({
-    role: 'admin',
+    role: 'hospital_admin',
     hospital: hospitalOne,
     email: 'tenant.admin@example.invalid',
   });
+  const allowedRole = await request('/__test/role', { token: tenantUser.token });
+  assert.equal(allowedRole.status, 200);
   const sameHospital = await request(`/__test/hospital/${hospitalOne}`, {
     token: tenantUser.token,
   });
@@ -276,9 +285,14 @@ test('authentication endpoints and authorization middleware enforce expected acc
   assert.equal(inactiveResponse.status, 401);
 
   const superAdmin = await createUser({
-    role: 'superadmin',
+    role: 'super_admin',
     email: 'superadmin@example.invalid',
   });
+  const unauditedHospitalAccess = await request(
+    `/__test/hospital/${hospitalOne}`,
+    { token: superAdmin.token }
+  );
+  assert.equal(unauditedHospitalAccess.status, 403);
   const auditedAccess = await request('/__test/super-admin', { token: superAdmin.token });
   assert.equal(auditedAccess.status, 200);
   assert.equal(

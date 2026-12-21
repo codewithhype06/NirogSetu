@@ -5,8 +5,8 @@ export const USER_ROLES = Object.freeze([
   'patient',
   'doctor',
   'lab',
-  'admin',
-  'superadmin',
+  'hospital_admin',
+  'super_admin',
 ]);
 
 export const USER_STATUSES = Object.freeze([
@@ -56,7 +56,7 @@ const userSchema = new mongoose.Schema(
       ref: 'Hospital',
       default: null,
       required() {
-        return ['doctor', 'lab', 'admin'].includes(this.role);
+        return ['doctor', 'lab', 'hospital_admin'].includes(this.role);
       },
     },
     sessionVersion: {

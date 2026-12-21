@@ -24,8 +24,13 @@ export function requireActiveAccount(req, _res, next) {
 }
 
 export function requireRoles(...roles) {
-  if (!roles.length || roles.some((role) => !USER_ROLES.includes(role))) {
-    throw new TypeError('requireRoles must be configured with valid user roles');
+  if (
+    !roles.length ||
+    roles.some((role) => !USER_ROLES.includes(role) || role === 'super_admin')
+  ) {
+    throw new TypeError(
+      'requireRoles must use valid non-Super Admin roles; use requireAuditedSuperAdmin for Super Admin access'
+    );
   }
 
   return function roleAuthorization(req, _res, next) {
@@ -50,10 +55,6 @@ export function requireHospitalScope({ param = 'hospitalId' } = {}) {
       const user = requireAuthenticatedUser(req);
       if (user.status !== 'active') {
         throw new AppError('Active account required', 403);
-      }
-      if (user.role === 'superadmin') {
-        if (req.params[param]) req.hospitalId = req.params[param];
-        return next();
       }
       if (!user.hospital) {
         throw new AppError('Hospital access is not assigned to this account', 403);
@@ -126,7 +127,7 @@ export function requireAuditedSuperAdmin({
     if (user.status !== 'active') {
       throw new AppError('Active account required', 403);
     }
-    if (user.role !== 'superadmin') {
+    if (user.role !== 'super_admin') {
       throw new AppError('Super Admin access is required', 403);
     }
 

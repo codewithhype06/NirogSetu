@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
@@ -21,20 +22,29 @@ const mongoUri = isProduction
   : nodeEnv === 'test'
     ? testMongoUri
     : process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/nirogsetu';
-const jwtSecret =
-  process.env.JWT_SECRET ||
-  (isProduction ? undefined : 'nirogsetu_local_dev_secret_change_me');
+const configuredJwtSecret = process.env.JWT_SECRET;
+const isValidJwtSecret = (secret) =>
+  typeof secret === 'string' &&
+  Buffer.byteLength(secret, 'utf8') >= 32 &&
+  !/replace_with|change_me|placeholder/i.test(secret);
+const jwtSecret = isProduction
+  ? configuredJwtSecret
+  : isValidJwtSecret(configuredJwtSecret)
+    ? configuredJwtSecret
+    : randomBytes(32).toString('hex');
 
 if (isProduction && !mongoUri) {
   throw new Error('MONGO_URI must be configured in production.');
 }
 
-if (isProduction && (!jwtSecret || Buffer.byteLength(jwtSecret, 'utf8') < 32)) {
+if (isProduction && !isValidJwtSecret(jwtSecret)) {
   throw new Error('JWT_SECRET must be configured with at least 32 bytes in production.');
 }
 
-if (isProduction && /replace_with|change_me|placeholder/i.test(jwtSecret)) {
-  throw new Error('JWT_SECRET must not use a placeholder value in production.');
+if (!isProduction && configuredJwtSecret && !isValidJwtSecret(configuredJwtSecret)) {
+  console.warn(
+    '[NirogSetu Auth] Ignoring a weak or placeholder JWT_SECRET; using a temporary development key.'
+  );
 }
 
 export const env = {

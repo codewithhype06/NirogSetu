@@ -11,7 +11,7 @@ const auditLogSchema = new mongoose.Schema(
     },
     actorRole: {
       type: String,
-      enum: ['patient', 'doctor', 'lab', 'admin', 'superadmin', 'system'],
+      enum: ['patient', 'doctor', 'lab', 'hospital_admin', 'super_admin', 'system'],
       required: true,
       immutable: true,
     },

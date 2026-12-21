@@ -20,7 +20,10 @@ export function errorHandler(err, _req, res, _next) {
   let message = err.message || 'Internal server error';
   let details = err.details || null;
 
-  if (err.name === 'CastError') {
+  if (err.type === 'entity.parse.failed') {
+    statusCode = 400;
+    message = 'Malformed JSON request body';
+  } else if (err.name === 'CastError') {
     statusCode = 400;
     message = `Invalid value for ${err.path}: ${err.value}`;
   } else if (err.name === 'ValidationError') {

@@ -1,12 +1,13 @@
 import { Router } from 'express';
+import authRoutes from './authRoutes.js';
 import healthRoutes from './healthRoutes.js';
 
 const router = Router();
 
 router.use('/health', healthRoutes);
+router.use('/auth', authRoutes);
 
-// Future Phase 2 API modules matching client/src/services/*:
-// router.use('/auth', authRoutes);
+// Future API modules matching client/src/services/*:
 // router.use('/patients', patientRoutes);
 // router.use('/doctors', doctorRoutes);
 // router.use('/appointments', appointmentRoutes);

@@ -25,17 +25,25 @@ export function PatientProfile() {
   } = useForm({
     resolver: zodResolver(patientProfileSchema),
     values: {
-      name: patient.name,
-      dob: patient.dob,
-      gender: patient.gender,
-      bloodGroup: patient.bloodGroup,
-      phone: patient.phone,
-      email: patient.email,
-      emergencyContactName: patient.emergencyContactName,
-      emergencyContactPhone: patient.emergencyContactPhone,
-      address: patient.address,
+      name: patient?.name || '',
+      dob: patient?.dob || '',
+      gender: patient?.gender || 'Other',
+      bloodGroup: patient?.bloodGroup || 'O+',
+      phone: patient?.phone || '',
+      email: patient?.email || '',
+      emergencyContactName: patient?.emergencyContactName || '',
+      emergencyContactPhone: patient?.emergencyContactPhone || '',
+      address: patient?.address || '',
     },
   });
+
+  if (!patient) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-[#64748B]">
+        Loading patient profile...
+      </div>
+    );
+  }
 
   const onSubmit = (values) => {
     const birthYear = Number(values.dob.split('-')[0]);

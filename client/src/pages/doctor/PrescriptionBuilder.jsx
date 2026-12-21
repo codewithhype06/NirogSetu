@@ -43,6 +43,13 @@ export function PrescriptionBuilder() {
   ]);
 
   const patient = patients.find((p) => p.id === patientId) || patients[0];
+  if (!doctor) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-[#64748B]">
+        Loading doctor profile...
+      </div>
+    );
+  }
 
   const updateMed = (idx, field, value) => {
     setMedicines((prev) => prev.map((m, i) => (i === idx ? { ...m, [field]: value } : m)));

@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
 import { formatDate } from '../../utils/formatters';
 import { downloadDemoFile } from '../../utils/downloadDemo';
+import { downloadAuthorizedFile } from '../../api/axiosClient';
+import { toast } from 'sonner';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { Card } from '../../components/common/Card';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -14,7 +16,7 @@ import { Modal } from '../../components/common/Modal';
 
 export function PatientLabReports() {
   const { user } = useAuth();
-  const { labRequests, labReports } = useAppData();
+  const { labRequests, labReports, isLiveMode } = useAppData();
   const patientId = user?.entityId || 'PAT-1001';
 
   const [query, setQuery] = useState('');
@@ -97,12 +99,23 @@ export function PatientLabReports() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() =>
+              onClick={async () => {
+                if (isLiveMode && row.report._id) {
+                  try {
+                    await downloadAuthorizedFile(
+                      `/reports/${row.report._id}/download`,
+                      row.report.fileName
+                    );
+                  } catch (err) {
+                    toast.error(err.message);
+                  }
+                  return;
+                }
                 downloadDemoFile(
                   row.report.fileName,
                   `NIROGSETU LABORATORY REPORT (DEMO)\nReport ID: ${row.report.id}\nPatient: ${row.report.patientName}\nTest: ${row.report.testName}\nDate: ${row.report.testDate}\nVerification: ${row.report.verificationStatus}\nSummary: ${row.report.summaryNotes}\n`
-                )
-              }
+                );
+              }}
             >
               <Download className="h-3.5 w-3.5" />
               Download

@@ -83,11 +83,11 @@ export function BookAppointment() {
     setStep((s) => Math.min(7, s + 1));
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     setValidationError('');
     if (!selectedDoctor || !selectedSlot) return;
     try {
-      const created = bookAppointment({
+      const created = await bookAppointment({
         patientId: user?.entityId || 'PAT-1001',
         patientName: user?.name || 'Aarav Sharma',
         doctor: selectedDoctor,

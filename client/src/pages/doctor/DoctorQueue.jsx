@@ -22,7 +22,12 @@ export function DoctorQueue() {
   const [skipReason, setSkipReason] = useState('');
 
   const todaysQueue = appointments
-    .filter((a) => a.doctorId === doctorId && a.date === TODAY_ISO && a.status !== 'Cancelled')
+    .filter(
+      (a) =>
+        (a.doctorId === doctorId || a.doctorUserId === user?.id) &&
+        a.date === TODAY_ISO &&
+        a.status !== 'Cancelled'
+    )
     .sort((a, b) => a.tokenNumber.localeCompare(b.tokenNumber));
 
   const currentPatient = todaysQueue.find((a) => a.queueStatus === 'In Consultation');

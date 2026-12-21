@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { FileCheck2, FileUp } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
@@ -31,20 +32,25 @@ export function ReportManagement() {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    uploadLabReport({
-      requestId: requestId || null,
-      patientId,
-      testName,
-      testDate,
-      fileName: selectedFile?.name || `${testName.replace(/\s+/g, '_')}_Demo.pdf`,
-      summaryNotes: summaryNotes.trim() || 'All parameters verified within clinical thresholds.',
-      verificationStatus,
-      uploadedBy: user?.name || 'Siddharth Verma',
-    });
-    setSummaryNotes('');
-    setSelectedFile(null);
+    try {
+      await uploadLabReport({
+        requestId: requestId || null,
+        patientId,
+        testName,
+        testDate,
+        file: selectedFile,
+        fileName: selectedFile?.name || `${testName.replace(/\s+/g, '_')}_Demo.pdf`,
+        summaryNotes: summaryNotes.trim() || 'All parameters verified within clinical thresholds.',
+        verificationStatus,
+        uploadedBy: user?.name || 'Siddharth Verma',
+      });
+      setSummaryNotes('');
+      setSelectedFile(null);
+    } catch (err) {
+      toast.error(err.message);
+    }
   };
 
   return (

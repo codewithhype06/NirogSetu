@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { Edit3, Plus, Power } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import { formatCurrency } from '../../utils/formatters';
@@ -12,7 +13,7 @@ import { Modal } from '../../components/common/Modal';
 import { FormField, Input, Select } from '../../components/forms/FormControls';
 
 export function DoctorManagement() {
-  const { doctors, departments, addOrUpdateDoctor, toggleDoctorStatus } = useAppData();
+  const { doctors, departments, addOrUpdateDoctor, toggleDoctorStatus, isLiveMode } = useAppData();
   const [query, setQuery] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -25,6 +26,8 @@ export function DoctorManagement() {
     fee: 600,
     phone: '',
     email: '',
+    password: '',
+    licenseNumber: '',
     availableToday: true,
   });
 
@@ -46,6 +49,8 @@ export function DoctorManagement() {
       fee: 600,
       phone: '+91 98450 ',
       email: '',
+      password: '',
+      licenseNumber: '',
       availableToday: true,
     });
     setModalOpen(true);
@@ -66,16 +71,20 @@ export function DoctorManagement() {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    addOrUpdateDoctor({
-      ...(editing ? { id: editing.id } : {}),
-      ...form,
-      department: form.speciality,
-      experience: Number(form.experience),
-      fee: Number(form.fee),
-    });
-    setModalOpen(false);
+    try {
+      await addOrUpdateDoctor({
+        ...(editing ? { id: editing.id } : {}),
+        ...form,
+        department: form.speciality,
+        experience: Number(form.experience),
+        fee: Number(form.fee),
+      });
+      setModalOpen(false);
+    } catch (err) {
+      toast.error(err.message);
+    }
   };
 
   const columns = [
@@ -218,9 +227,31 @@ export function DoctorManagement() {
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
+                disabled={Boolean(editing && isLiveMode)}
                 required
               />
             </FormField>
+            {isLiveMode && !editing && (
+              <>
+                <FormField label="Medical License Number" required>
+                  <Input
+                    value={form.licenseNumber}
+                    onChange={(e) => setForm({ ...form, licenseNumber: e.target.value })}
+                    placeholder="e.g. KA-MED-2026-001"
+                    required
+                  />
+                </FormField>
+                <FormField label="Initial Password" hint="Min 10 characters" required>
+                  <Input
+                    type="password"
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    placeholder="Temporary password"
+                    required
+                  />
+                </FormField>
+              </>
+            )}
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setModalOpen(false)}>

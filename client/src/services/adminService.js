@@ -10,4 +10,14 @@ export const adminService = {
     if (!USE_MOCK_API) return axiosClient.get('/super-admin/hospitals');
     return localHospitals;
   },
+
+  async getHospitalAdmins() {
+    if (!USE_MOCK_API) return axiosClient.get('/super-admin/admins');
+    return { items: [] };
+  },
+
+  async getAuditLogs() {
+    if (!USE_MOCK_API) return axiosClient.get('/super-admin/audit-logs');
+    return { items: [] };
+  },
 };

@@ -27,6 +27,8 @@ pnpm-debug.log*
 **/build/
 **/coverage/
 **/.vite/
+server/private_uploads/
+server/private_uploads_test/
 
 # Temporary and editor files
 *.tmp

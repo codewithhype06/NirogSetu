@@ -1,4 +1,5 @@
 import { ArrowRight, TestTube2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { LAB_STATUS_STEPS } from '../../mocks/mockDb';
 import { useAppData } from '../../context/AppDataContext';
 import { formatDate } from '../../utils/formatters';
@@ -8,8 +9,25 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { Button } from '../../components/common/Button';
 import { Select } from '../../components/forms/FormControls';
 
+const LIVE_LAB_STEPS = [
+  'Test Requested',
+  'Sample Collected',
+  'Processing',
+  'Verified',
+  'Report Uploaded',
+];
+
 export function SampleManagement() {
-  const { labRequests, updateLabRequestStatus } = useAppData();
+  const { labRequests, updateLabRequestStatus, isLiveMode } = useAppData();
+  const steps = isLiveMode ? LIVE_LAB_STEPS : LAB_STATUS_STEPS;
+
+  const handleStatusChange = async (id, nextStatus) => {
+    try {
+      await updateLabRequestStatus(id, nextStatus);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -24,10 +42,10 @@ export function SampleManagement() {
         />
         <div className="space-y-3">
           {labRequests.map((req) => {
-            const currentIdx = LAB_STATUS_STEPS.indexOf(req.status);
+            const currentIdx = steps.indexOf(req.status);
             const nextStep =
-              currentIdx >= 0 && currentIdx < LAB_STATUS_STEPS.length - 1
-                ? LAB_STATUS_STEPS[currentIdx + 1]
+              currentIdx >= 0 && currentIdx < steps.length - 1
+                ? steps[currentIdx + 1]
                 : null;
 
             return (
@@ -58,10 +76,10 @@ export function SampleManagement() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Select
                     value={req.status}
-                    onChange={(e) => updateLabRequestStatus(req.id, e.target.value)}
+                    onChange={(e) => handleStatusChange(req.id, e.target.value)}
                     className="w-56"
                   >
-                    {LAB_STATUS_STEPS.map((s) => (
+                    {steps.map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>
@@ -69,7 +87,7 @@ export function SampleManagement() {
                   </Select>
 
                   {nextStep && (
-                    <Button size="sm" onClick={() => updateLabRequestStatus(req.id, nextStep)}>
+                    <Button size="sm" onClick={() => handleStatusChange(req.id, nextStep)}>
                       Next: {nextStep}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Button>

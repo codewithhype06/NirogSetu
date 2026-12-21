@@ -20,9 +20,18 @@ export function errorHandler(err, _req, res, _next) {
   let message = err.message || 'Internal server error';
   let details = err.details || null;
 
-  if (err.name === 'CastError') {
+  if (err.type === 'entity.parse.failed') {
     statusCode = 400;
-    message = `Invalid value for ${err.path}: ${err.value}`;
+    message = 'Malformed JSON request body';
+  } else if (err.name === 'MulterError') {
+    statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? `Uploaded file exceeds the maximum allowed size (${Math.round(env.maxUploadBytes / (1024 * 1024))} MB)`
+        : `File upload error: ${err.message}`;
+  } else if (err.name === 'CastError') {
+    statusCode = 400;
+    message = `Invalid value for ${err.path}`;
   } else if (err.name === 'ValidationError') {
     statusCode = 400;
     message = 'Validation failed';
@@ -37,6 +46,13 @@ export function errorHandler(err, _req, res, _next) {
   } else if (err.name === 'TokenExpiredError') {
     statusCode = 401;
     message = 'Authentication token expired';
+  } else if (typeof err.message === 'string' && err.message.startsWith('CORS origin denied:')) {
+    statusCode = 403;
+    message = 'Origin not permitted by CORS policy';
+  }
+
+  if (statusCode >= 500 && !err.isOperational && env.isProduction) {
+    message = 'Internal server error';
   }
 
   const payload = {

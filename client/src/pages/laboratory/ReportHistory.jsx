@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { Download, Eye } from 'lucide-react';
+import { downloadAuthorizedFile } from '../../api/axiosClient';
 import { useAppData } from '../../context/AppDataContext';
 import { formatDate } from '../../utils/formatters';
 import { downloadDemoFile } from '../../utils/downloadDemo';
@@ -12,7 +14,7 @@ import { DataTable } from '../../components/tables/DataTable';
 import { Modal } from '../../components/common/Modal';
 
 export function ReportHistory() {
-  const { labReports } = useAppData();
+  const { labReports, isLiveMode } = useAppData();
   const [query, setQuery] = useState('');
   const [previewReport, setPreviewReport] = useState(null);
 
@@ -62,15 +64,23 @@ export function ReportHistory() {
           <Button
             size="sm"
             variant="ghost"
-            onClick={() =>
+            onClick={async () => {
+              if (isLiveMode && row._id && row.hasFile) {
+                try {
+                  await downloadAuthorizedFile(`/reports/${row._id}/download`, row.fileName);
+                } catch (err) {
+                  toast.error(err.message);
+                }
+                return;
+              }
               downloadDemoFile(
                 row.fileName,
                 `NIROGSETU LAB REPORT\nID: ${row.id}\nPatient: ${row.patientName}\nTest: ${row.testName}\nSummary: ${row.summaryNotes}`
-              )
-            }
+              );
+            }}
           >
             <Download className="h-3.5 w-3.5" />
-            Demo File
+            {isLiveMode && row.hasFile ? 'Download' : 'Demo File'}
           </Button>
         </div>
       ),

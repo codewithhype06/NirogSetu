@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { Download, Eye, FileHeart, Plus, Upload } from 'lucide-react';
+import { downloadAuthorizedFile } from '../../api/axiosClient';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
 import { TODAY_ISO } from '../../mocks/mockDb';
@@ -17,6 +19,7 @@ import { FormField, Input, Select, Textarea } from '../../components/forms/FormC
 export function DigitalHealthLocker() {
   const { user } = useAuth();
   const {
+    isLiveMode,
     patients,
     prescriptions,
     labReports,
@@ -25,8 +28,8 @@ export function DigitalHealthLocker() {
     addHealthDocument,
   } = useAppData();
 
-  const patientId = user?.entityId || 'PAT-1001';
-  const patient = patients.find((p) => p.id === patientId) || patients[0];
+  const patientId = user?.entityId || user?.id || 'PAT-1001';
+  const patient = patients.find((p) => p.id === patientId || p.userId === user?.id) || patients[0];
 
   const [tab, setTab] = useState('history');
   const [query, setQuery] = useState('');
@@ -37,12 +40,16 @@ export function DigitalHealthLocker() {
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadCategory, setUploadCategory] = useState('Uploaded Medical Documents');
   const [uploadNotes, setUploadNotes] = useState('');
-  const [uploadFileName, setUploadFileName] = useState('');
+  const [uploadFile, setUploadFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
 
   const records = useMemo(() => {
+    const matchesOwner = (id) =>
+      !isLiveMode ? id === patientId : id === user?.id || id === patientId || !patientId;
+
     const historyRecords = [
       ...healthDocuments
-        .filter((d) => d.patientId === patientId && d.category === 'Medical History')
+        .filter((d) => matchesOwner(d.patientId) && d.category === 'Medical History')
         .map((d) => ({
           id: d.id,
           title: d.title,
@@ -51,32 +58,39 @@ export function DigitalHealthLocker() {
           subtitle: d.source,
           summary: d.notes,
           fileName: d.fileName,
+          downloadPath: isLiveMode ? `/patients/documents/${d.id}/download` : null,
         })),
-      {
-        id: 'HIST-BASE-01',
-        title: 'Allergies & Chronic Conditions Summary',
-        category: 'Medical History',
-        date: patient.registeredAt,
-        subtitle: `Blood Group ${patient.bloodGroup}`,
-        summary: `Allergies: ${patient.allergies.join(', ')}. Conditions: ${patient.chronicConditions.join(', ')}.`,
-        fileName: 'Baseline_Medical_History_Demo.txt',
-      },
+      ...(patient
+        ? [
+            {
+              id: 'HIST-BASE-01',
+              title: 'Allergies & Chronic Conditions Summary',
+              category: 'Medical History',
+              date: patient.registeredAt || TODAY_ISO,
+              subtitle: `Blood Group ${patient.bloodGroup || 'N/A'}`,
+              summary: `Allergies: ${(patient.allergies || []).join(', ') || 'None'}. Conditions: ${(patient.chronicConditions || []).join(', ') || 'None'}.`,
+              fileName: 'Baseline_Medical_History.txt',
+              downloadPath: null,
+            },
+          ]
+        : []),
     ];
 
     const rxRecords = prescriptions
-      .filter((rx) => rx.patientId === patientId)
+      .filter((rx) => matchesOwner(rx.patientId))
       .map((rx) => ({
         id: rx.id,
         title: `Prescription ${rx.id} — ${rx.diagnosis}`,
         category: 'Prescriptions',
         date: rx.date,
         subtitle: `${rx.doctorName} (${rx.department})`,
-        summary: rx.medicines.map((m) => `${m.name} (${m.dosage}, ${m.frequency})`).join(' | '),
-        fileName: `${rx.id}_Prescription_Demo.txt`,
+        summary: (rx.medicines || []).map((m) => `${m.name} (${m.dosage}, ${m.frequency})`).join(' | '),
+        fileName: `${rx.id}_Prescription.txt`,
+        downloadPath: null,
       }));
 
     const reportRecords = labReports
-      .filter((r) => r.patientId === patientId)
+      .filter((r) => matchesOwner(r.patientId))
       .map((r) => ({
         id: r.id,
         title: r.testName,
@@ -85,10 +99,11 @@ export function DigitalHealthLocker() {
         subtitle: `Requested by ${r.doctorName} • ${r.verificationStatus}`,
         summary: r.summaryNotes,
         fileName: r.fileName,
+        downloadPath: isLiveMode && r._id && r.hasFile ? `/reports/${r._id}/download` : null,
       }));
 
     const consultRecords = consultations
-      .filter((c) => c.patientId === patientId)
+      .filter((c) => matchesOwner(c.patientId))
       .map((c) => ({
         id: c.id,
         title: c.diagnosis,
@@ -97,10 +112,11 @@ export function DigitalHealthLocker() {
         subtitle: `${c.doctorName} • ${c.department}`,
         summary: `Complaint: ${c.chiefComplaint}. Observations: ${c.observations}. Instructions: ${c.instructions}`,
         fileName: `${c.id}_Consultation_Summary.txt`,
+        downloadPath: null,
       }));
 
     const uploadedRecords = healthDocuments
-      .filter((d) => d.patientId === patientId && d.category === 'Uploaded Medical Documents')
+      .filter((d) => matchesOwner(d.patientId) && d.category === 'Uploaded Medical Documents')
       .map((d) => ({
         id: d.id,
         title: d.title,
@@ -109,6 +125,7 @@ export function DigitalHealthLocker() {
         subtitle: d.source,
         summary: d.notes,
         fileName: d.fileName,
+        downloadPath: isLiveMode ? `/patients/documents/${d.id}/download` : null,
       }));
 
     const map = {
@@ -120,30 +137,54 @@ export function DigitalHealthLocker() {
     };
 
     return (map[tab] || []).filter((item) => {
+      const q = query.toLowerCase();
       const matchesQ =
-        item.title.toLowerCase().includes(query.toLowerCase()) ||
-        item.subtitle.toLowerCase().includes(query.toLowerCase()) ||
-        item.summary.toLowerCase().includes(query.toLowerCase());
+        (item.title || '').toLowerCase().includes(q) ||
+        (item.subtitle || '').toLowerCase().includes(q) ||
+        (item.summary || '').toLowerCase().includes(q);
       const matchesDate = !dateFilter || item.date === dateFilter;
       return matchesQ && matchesDate;
     });
-  }, [tab, query, dateFilter, healthDocuments, prescriptions, labReports, consultations, patient, patientId]);
+  }, [tab, query, dateFilter, healthDocuments, prescriptions, labReports, consultations, patient, patientId, isLiveMode, user]);
 
-  const handleUploadSubmit = (e) => {
+  const handleUploadSubmit = async (e) => {
     e.preventDefault();
     if (!uploadTitle.trim()) return;
-    addHealthDocument({
-      patientId,
-      title: uploadTitle.trim(),
-      category: uploadCategory,
-      date: TODAY_ISO,
-      fileName: uploadFileName || `${uploadTitle.trim().replace(/\s+/g, '_')}.pdf`,
-      notes: uploadNotes || 'Added in demo health locker.',
-    });
-    setUploadTitle('');
-    setUploadNotes('');
-    setUploadFileName('');
-    setUploadOpen(false);
+    setUploading(true);
+    try {
+      await addHealthDocument({
+        patientId,
+        title: uploadTitle.trim(),
+        category: uploadCategory,
+        date: TODAY_ISO,
+        file: uploadFile,
+        fileName: uploadFile?.name || `${uploadTitle.trim().replace(/\s+/g, '_')}.pdf`,
+        notes: uploadNotes || (isLiveMode ? '' : 'Added in demo health locker.'),
+      });
+      setUploadTitle('');
+      setUploadNotes('');
+      setUploadFile(null);
+      setUploadOpen(false);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDownload = async (item) => {
+    if (item.downloadPath) {
+      try {
+        await downloadAuthorizedFile(item.downloadPath, item.fileName);
+      } catch (err) {
+        toast.error(err.message);
+      }
+      return;
+    }
+    downloadDemoFile(
+      item.fileName || `${item.id}.txt`,
+      `NIROGSETU HEALTH LOCKER DOCUMENT\nTitle: ${item.title}\nCategory: ${item.category}\nDate: ${item.date}\nDetails: ${item.subtitle}\n\n${item.summary}\n`
+    );
   };
 
   return (
@@ -152,7 +193,7 @@ export function DigitalHealthLocker() {
         <Breadcrumbs items={[{ label: 'Patient Portal', to: '/patient' }, { label: 'Digital Health Locker' }]} />
         <Button onClick={() => setUploadOpen(true)}>
           <Upload className="h-4 w-4" />
-          Upload Demo Document
+          {isLiveMode ? 'Upload Document' : 'Upload Demo Document'}
         </Button>
       </div>
 
@@ -196,7 +237,7 @@ export function DigitalHealthLocker() {
           <EmptyState
             icon={FileHeart}
             title="No records in this section"
-            description="Adjust search filters or upload a demo medical document."
+            description="Adjust search filters or upload a medical document."
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -222,18 +263,9 @@ export function DigitalHealthLocker() {
                     <Eye className="h-3.5 w-3.5" />
                     Preview
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      downloadDemoFile(
-                        item.fileName || `${item.id}.txt`,
-                        `NIROGSETU HEALTH LOCKER DEMO DOCUMENT\nTitle: ${item.title}\nCategory: ${item.category}\nDate: ${item.date}\nDetails: ${item.subtitle}\n\n${item.summary}\n`
-                      )
-                    }
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => handleDownload(item)}>
                     <Download className="h-3.5 w-3.5" />
-                    Download Demo
+                    {item.downloadPath ? 'Download' : 'Download Summary'}
                   </Button>
                 </div>
               </div>
@@ -242,7 +274,6 @@ export function DigitalHealthLocker() {
         )}
       </Card>
 
-      {/* Preview Modal */}
       <Modal
         open={Boolean(previewItem)}
         onClose={() => setPreviewItem(null)}
@@ -256,19 +287,22 @@ export function DigitalHealthLocker() {
               {previewItem.summary}
             </div>
             <p className="text-[11px] text-[#64748B]">
-              Demo filename: <code>{previewItem.fileName}</code> (Frontend preview only; not persisted
-              to external storage).
+              File: <code>{previewItem.fileName}</code>
+              {isLiveMode ? ' (Stored securely in private backend storage).' : ' (Frontend preview only).'}
             </p>
           </div>
         )}
       </Modal>
 
-      {/* Upload Modal */}
       <Modal
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
-        title="Add Demo Medical Document"
-        subtitle="Simulates uploading a file to your Digital Health Locker"
+        title={isLiveMode ? 'Upload Medical Document' : 'Add Demo Medical Document'}
+        subtitle={
+          isLiveMode
+            ? 'PDF, PNG, or JPEG up to 5 MB stored privately in your account.'
+            : 'Simulates uploading a file to your Digital Health Locker'
+        }
       >
         <form onSubmit={handleUploadSubmit} className="space-y-4">
           <FormField label="Document Title" required>
@@ -285,11 +319,11 @@ export function DigitalHealthLocker() {
               <option value="Medical History">Medical History</option>
             </Select>
           </FormField>
-          <FormField label="Select Local File (Demo Preview Only)">
+          <FormField label="Select File (PDF, PNG, JPEG)">
             <Input
               type="file"
-              accept=".pdf,.png,.jpg,.jpeg,.txt"
-              onChange={(e) => setUploadFileName(e.target.files?.[0]?.name || '')}
+              accept=".pdf,.png,.jpg,.jpeg"
+              onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
             />
           </FormField>
           <FormField label="Notes">
@@ -304,9 +338,9 @@ export function DigitalHealthLocker() {
             <Button variant="outline" onClick={() => setUploadOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">
+            <Button type="submit" disabled={uploading}>
               <Plus className="h-4 w-4" />
-              Save to Locker
+              {uploading ? 'Uploading...' : 'Save to Locker'}
             </Button>
           </div>
         </form>

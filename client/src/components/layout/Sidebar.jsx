@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { USE_MOCK_API } from '../../api/axiosClient';
 import { Logo } from '../common/Logo';
 import { cn } from '../../utils/cn';
 
@@ -51,7 +52,7 @@ export function Sidebar({ portalName, navItems = [], open, onClose }) {
 
       <div className="border-t border-white/10 p-4 text-[11px] text-slate-400">
         <p className="font-semibold text-slate-200">NirogSetu Platform</p>
-        <p className="mt-0.5">Frontend Demo • Phase 1</p>
+        <p className="mt-0.5">{USE_MOCK_API ? 'Frontend Demo Mode' : 'Live Backend Connected'}</p>
       </div>
     </div>
   );

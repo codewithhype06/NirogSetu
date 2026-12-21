@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Edit3, Plus, Power } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -10,7 +11,7 @@ import { Modal } from '../../components/common/Modal';
 import { FormField, Input, Select } from '../../components/forms/FormControls';
 
 export function StaffManagement() {
-  const { labStaff, saveLabStaff, toggleLabStaffStatus } = useAppData();
+  const { labStaff, saveLabStaff, toggleLabStaffStatus, isLiveMode } = useAppData();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({
@@ -19,6 +20,7 @@ export function StaffManagement() {
     department: 'Central Diagnostics',
     phone: '',
     email: '',
+    password: '',
     shift: 'Morning (07:30 - 15:30)',
   });
 
@@ -30,6 +32,7 @@ export function StaffManagement() {
       department: 'Central Diagnostics & Hematology',
       phone: '+91 98450 ',
       email: '',
+      password: '',
       shift: 'Morning (07:30 - 15:30)',
     });
     setModalOpen(true);
@@ -48,13 +51,17 @@ export function StaffManagement() {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    saveLabStaff({
-      ...(editing ? { id: editing.id } : {}),
-      ...form,
-    });
-    setModalOpen(false);
+    try {
+      await saveLabStaff({
+        ...(editing ? { id: editing.id } : {}),
+        ...form,
+      });
+      setModalOpen(false);
+    } catch (err) {
+      toast.error(err.message);
+    }
   };
 
   const columns = [
@@ -163,6 +170,17 @@ export function StaffManagement() {
                 required
               />
             </FormField>
+            {isLiveMode && !editing && (
+              <FormField label="Initial Password" hint="Min 10 characters" required>
+                <Input
+                  type="password"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  placeholder="Temporary password"
+                  required
+                />
+              </FormField>
+            )}
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setModalOpen(false)}>

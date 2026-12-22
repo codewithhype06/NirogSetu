@@ -19,7 +19,7 @@ flowchart TB
     SEC["Security Layer: requestId, Helmet, strict CORS, JSON 2MB limit, NoSQL operator rejection, Rate Limiter"]
     AUTH["authenticate / optionalAuthenticate (HS256 JWT + sessionVersion DB check)"]
     AUTHZ["authorization.js (requireRoles, requireHospitalScope, requirePatientOwnership, requireAuditedSuperAdmin)"]
-    ROUTES["/api/v1 Routes (16 modules)"]
+    ROUTES["/api/v1 Routes (17 mounted prefixes across 15 route modules)"]
     CTRL["Controllers + Domain Services (slotService, appointmentService, auditService, notificationService)"]
     SIO["Socket.IO Server (JWT handshake, user:<id> & authorized doctor-queue:<id> rooms)"]
     UPLOAD["upload.js (Multer memory, MIME/ext/magic bytes, 5MB limit, UUID keys)"]

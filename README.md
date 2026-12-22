@@ -1,23 +1,62 @@
 # NirogSetu — Unified Paperless Healthcare Management Platform
 
-NirogSetu is a full-stack **MERN** (MongoDB, Express.js, React, Node.js) healthcare coordination platform with five role-isolated portals: **Patient**, **Doctor**, **Laboratory**, **Hospital Admin**, and **Super Admin**.
+NirogSetu is a full-stack **MERN** (MongoDB, Express.js, React, Node.js) healthcare coordination platform built for the **Frigga Cloud Labs** technical assessment. It connects five role-isolated portals — **Patient**, **Doctor**, **Laboratory**, **Hospital Admin**, and **Super Admin** — across a unified digital workflow from appointment booking and live OPD token queues to consultations, digital prescriptions, diagnostic lab orders, and private report delivery.
 
-> **Important disclaimer:** This repository is a software engineering project using **synthetic demo data only**. It is **not** clinically certified or claimed compliant with healthcare regulations (e.g., HIPAA, DISHA, GDPR). Do not store real patient data in it.
+> **Important disclaimer:** This project is a software engineering demonstration using **synthetic demo data only**. It is **not** clinically certified and is **not** claimed compliant with healthcare regulations (e.g., HIPAA, DISHA, GDPR). Do **not** store real patient data or personal health information (PHI) in it.
 
 ---
 
-## Architecture Overview
+## Live Links & Current Deployment Status
+
+| Resource | URL | Verified Status (2026-12-22) |
+| --- | --- | --- |
+| **Frontend (Vercel)** | https://nirog-setu-fawn.vercel.app/login | Deployed; **pending dashboard config + redeploy** (currently built in Demo/Mock Mode, and direct deep links `/login`, `/patient` return `404` until `client/vercel.json` is pushed and redeployed). |
+| **Backend API (Render)** | https://nirogsetu.onrender.com | Live (`NODE_ENV=production`); **pending `CLIENT_ORIGIN` update + redeploy** (CORS currently rejects `https://nirog-setu-fawn.vercel.app` with `403`). |
+| **Health Endpoint** | https://nirogsetu.onrender.com/api/v1/health | HTTP `200`, MongoDB Atlas connected (`readyState: 1`). Local fix redacts DB host/name in production (pending redeploy). |
+| **GitHub Repository** | https://github.com/codewithhype06/NirogSetu | Active repository |
+
+> See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the exact Render and Vercel settings required to switch the deployed site from Mock Mode to live end-to-end persistence.
+
+---
+
+## Problem Statement & Solution
+
+**Problem:** Outpatient healthcare workflows often remain fragmented across paper slips, disconnected clinic queues, handwritten prescriptions, and manual lab report pickups — causing duplicate bookings, long waiting times, poor visibility for patients, and weak access isolation across hospital teams.
+
+**Solution:** NirogSetu unifies these workflows into a single paperless multi-tenant web platform:
+- **Role-isolated portals** tailored to patients, doctors, lab staff, hospital admins, and platform super admins.
+- **Server-computed slots & atomic daily tokens** (`T-001`, `T-002`, ...) preventing double-booking with partial unique indexes and atomic counters.
+- **Digital clinical continuity** linking appointment → consultation → auto-created follow-up → prescription → lab order → verified private report.
+- **Security by design** with HS256 JWT + `sessionVersion` logout revocation, RBAC, hospital tenant scoping, patient ownership checks, fail-closed audited Super Admin actions, NoSQL operator rejection, Helmet headers, strict CORS, and magic-byte-verified private file storage.
+
+---
+
+## Features Across All Five Portals
+
+| Portal | Key Features |
+| --- | --- |
+| **Patient** (`/patient`) | Dashboard command center, Find Doctors, 7-step Appointment Booking with live slots & atomic tokens, My Appointments (cancel/reschedule), Live Queue Tracking (PHI-minimized board), Digital Prescriptions, Lab Reports (authorized downloads), Medication Follow-Up reminders, Family Profiles, Digital Health Locker (private uploads), Profile Management. |
+| **Doctor** (`/doctor`) | OPD Overview Dashboard, Appointments management, Live OPD Queue (`Call Next`, single-active-patient enforcement), Availability Management (days, hours, breaks, leaves, blocked slots), Digital Consultation (auto-creates follow-up when `followUpDate` is set), Prescription Builder, Lab Test Requests, Follow-Up Care Plans, Patient Medical History, Doctor Profile. |
+| **Laboratory** (`/lab`) | Diagnostic Lab Dashboard, Test Requests queue, Sample Management (`requested → sample_collected → in_processing → verified → report_uploaded`), Report Management (private PDF/PNG/JPEG upload ≤ 5 MB with magic-byte check), Report History with authorized downloads. |
+| **Hospital Admin** (`/admin`) | Hospital Operations Dashboard, Department Management (case-insensitive unique per hospital), Doctor Management (account provisioning & status toggle), Staff Management (lab staff provisioning), Patient Management, Appointment Monitoring, Hospital Analytics (tenant-scoped). |
+| **Super Admin** (`/super-admin`) | SaaS Platform Overview, Hospital Management (onboarding & status), Hospital Admins provisioning, Platform Analytics, System Settings, and immutable `AuditLog` viewer. |
+
+---
+
+## Technology Stack & Architecture
 
 ```text
 NirogSetu/
-├── client/   # React 19 + Vite + Tailwind CSS v4 (5 role portals, live API + optional demo mock mode)
-└── server/   # Node.js + Express 4 + MongoDB (Mongoose 8) + Socket.IO + Helmet + Rate Limiting + Multer
+├── client/   # React 19, Vite 8, Tailwind CSS v4, React Router 7, Axios, Zod, React Hook Form, Recharts, Vitest
+├── server/   # Node.js >= 20, Express 4, MongoDB (Mongoose 9.13.6), Socket.IO 4.8, bcrypt, JWT, Helmet, Multer
+└── docs/     # Architecture, API Reference, Testing Report, Deployment Guide, Demo & Submission Guide, Screenshots folder
 ```
 
-- **Backend (`/api/v1`):** Layered `routes → controllers → services → models` architecture with centralized `AppError` handling, `asyncHandler`, JWT HS256 auth + `sessionVersion` revocation, RBAC, hospital tenant isolation, patient ownership checks, fail-closed audited Super Admin guards, NoSQL operator rejection, Helmet headers, strict CORS, rate limiting, and private (non-static) lab report file storage with magic-byte verification.
-- **Frontend:** Existing React/Vite portal architecture (`AuthContext`, `AppDataContext`, `ProtectedRoute`, `axiosClient`, `apiMappers`, role normalization) supporting both:
+- **Frontend (`client/`):** Uses `AuthContext`, `AppDataContext`, `ProtectedRoute`, `axiosClient`, `apiMappers`, and `utils/roles.js` to support both:
   - **Live Backend Mode** (`VITE_USE_MOCK=false`): persists every workflow to MongoDB via `/api/v1`.
-  - **Frontend Demo Mode** (`VITE_USE_MOCK=true`, default): standalone in-memory walkthrough using mock data.
+  - **Frontend Demo Mode** (`VITE_USE_MOCK=true`, default when unset): standalone in-memory walkthrough using synthetic mock data (`src/mocks/mockDb.js`).
+- **Backend (`server/`):** Layered `routes → controllers → services → models` architecture exposing **17 mounted `/api/v1` route prefixes** across **15 route modules** and **17 Mongoose models** (plus `schemaOptions.js`). Includes centralized `AppError` handling, `asyncHandler`, and an authenticated Socket.IO server (`src/sockets/socketServer.js`).
+- **Database:** MongoDB (local standalone or MongoDB Atlas) with strict schemas, partial unique booking indexes, case-insensitive department uniqueness, atomic `TokenCounter` documents, and append-oriented `AuditLog` records.
 
 ### Role Identifier Mapping
 
@@ -31,15 +70,26 @@ NirogSetu/
 
 ---
 
-## Prerequisites
+## Security Overview
 
-- **Node.js** >= 20 (verified on Node `v24.13.0`)
-- **npm** >= 10
-- **MongoDB** 6+ / 8+ running locally (default `mongodb://127.0.0.1:27017`) or an isolated test/dev connection string
+- **Authentication & Revocation:** `bcrypt` password hashing (cost 12); HS256 JWT with issuer, audience, expiry, and `sessionVersion` verified against MongoDB on every request. Calling `POST /api/v1/auth/logout` increments `sessionVersion`, immediately invalidating prior tokens.
+- **Public Registration Hardening:** `POST /api/v1/auth/register` creates **patient** accounts only and rejects `role` or unsupported fields (`400`).
+- **Authorization & Isolation:** Role-based access control (`requireRoles`), hospital tenant scoping (`requireHospitalScope`), patient ownership checks (`requirePatientOwnership`), and fail-closed audited Super Admin checks (`requireAuditedSuperAdmin`).
+- **Transport & Input Protection:** Helmet security headers (CSP, HSTS, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`), strict CORS allowlist (no wildcard `*` in production; trailing slashes normalized), global & auth rate limits, 2 MB JSON limit, recursive NoSQL operator rejection (`$`, `.`, `__proto__`), ObjectId validation, and safe production error envelopes (no stack traces).
+- **Private Medical File Storage:** Uploaded lab reports and locker documents are stored outside public static directories (`server/private_uploads/`, gitignored) using UUID keys, validated for MIME type, extension, size (≤ 5 MB), and magic bytes (`%PDF`, PNG, JPEG). `storageKey` and `sha256` are stripped from JSON responses, and downloads stream only through authenticated, authorized endpoints.
+- **Fail-Closed Startup:** In `NODE_ENV=production`, `server/src/config/env.js` refuses to start if `MONGO_URI` is missing, `JWT_SECRET` is weak/placeholder/short (< 32 bytes), or `CLIENT_ORIGIN` contains `*`.
 
 ---
 
-## Quick Start (Local Development)
+## Prerequisites
+
+- **Node.js** `>= 20` (tested on `v24.13.0`)
+- **npm** `>= 10`
+- **MongoDB** 6+ / 8+ locally (`mongodb://127.0.0.1:27017`) or MongoDB Atlas
+
+---
+
+## Local Setup Instructions
 
 ### 1. Backend Setup
 
@@ -47,10 +97,11 @@ NirogSetu/
 cd server
 npm install
 cp .env.example .env
-# Edit server/.env as needed (never commit .env!)
+# Windows CMD: copy .env.example .env
+# Edit server/.env as needed (never commit .env)
 ```
 
-Seed synthetic demo data (idempotent; never drops existing data; refuses to run in production):
+Seed synthetic demo data (idempotent; never drops existing data; refuses to run when `NODE_ENV=production`):
 
 ```bash
 npm run seed
@@ -76,15 +127,18 @@ curl http://localhost:5000/api/v1/health
 cd client
 npm install
 cp .env.example .env
+# Windows CMD: copy .env.example .env
 ```
 
-For **live backend mode**, set inside `client/.env`:
+For **live backend mode**, configure `client/.env`:
 
 ```env
 VITE_API_BASE_URL=http://localhost:5000/api/v1
 VITE_SOCKET_URL=http://localhost:5000
 VITE_USE_MOCK=false
 ```
+
+*(Set `VITE_USE_MOCK=true` only for standalone frontend-only mock demos.)*
 
 Start the frontend:
 
@@ -96,9 +150,16 @@ Open `http://localhost:5173`.
 
 ---
 
-## Synthetic Demo Accounts (after `npm run seed`)
+## Environment Variables (No Secrets Included)
 
-All accounts use the value of `DEMO_SEED_PASSWORD` (if set before running `npm run seed`) or the local development seed default in `server/src/scripts/seed.js`:
+- **Backend (`server/.env.example`):** `NODE_ENV`, `PORT`, `CLIENT_ORIGIN`, `MONGO_URI`, `MONGO_REQUIRED`, `TEST_MONGO_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `UPLOAD_DIR`, `MAX_UPLOAD_BYTES`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`, `DEMO_SEED_PASSWORD`.
+- **Frontend (`client/.env.example`):** `VITE_API_BASE_URL`, `VITE_SOCKET_URL`, `VITE_USE_MOCK`.
+
+---
+
+## Synthetic Demo Accounts (Local Dev Seed Only)
+
+After running `npm run seed` locally (never in production), all synthetic accounts use `DEMO_SEED_PASSWORD` if set, or the local seed default defined in `server/src/scripts/seed.js`:
 
 | Email | Role | Portal |
 | --- | --- | --- |
@@ -110,57 +171,74 @@ All accounts use the value of `DEMO_SEED_PASSWORD` (if set before running `npm r
 
 ---
 
-## Testing, Linting & Build
+## Testing, Linting & Build Commands
 
-### Backend Tests (isolated `nirogsetu_test` DB only)
+### Backend (`server/`) — isolated `nirogsetu_test` DB only
 
 ```bash
 cd server
 npm test
 ```
 
-Runs `node --test --test-concurrency=1` covering:
-- `test/auth.test.js` — registration, duplicate email, role escalation rejection, bcrypt hashing, login, JWT expiry/malformed token, logout invalidation, RBAC, tenant isolation, patient ownership, fail-closed Super Admin auditing.
-- `test/domain.test.js` — full hospital → department → doctor → availability → appointment booking → duplicate slot `409` → atomic tokens → queue privacy & transitions → consultation → auto follow-up → prescription → lab order lifecycle → private report PDF upload (magic byte check + storageKey suppression) → authorized downloads → notifications → all 5 dashboards.
-- `test/security.test.js` — fail-closed production env checks, CORS rejection, malformed JSON, invalid ObjectId, `404`, oversized upload `413`.
+Verified result on 2026-12-22: **`5/5` passed, `0` failed** (`15.6s`, `node --test --test-concurrency=1` covering `auth.test.js`, `domain.test.js`, `e2e.test.js`, and `security.test.js`).
 
-### Frontend Tests, Lint & Build
+### Frontend (`client/`)
 
 ```bash
 cd client
-npm test        # Vitest + React Testing Library
-npm run lint    # oxlint
-npm run build   # Vite production bundle
+npm test        # Vitest + React Testing Library — 5/5 passed (35.74s)
+npm run lint    # oxlint — 0 errors, 7 warnings (865ms)
+npm run build   # Vite 8.4.4 production build — passed (8.21s)
 ```
 
 ---
 
 ## End-to-End Workflow Walkthrough
 
-1. Sign in as **Patient** (`patient@nirogsetu.demo`) → Book Appointment → pick specialty, doctor, date, available slot → confirm → receive atomic token (`T-001`, `T-002`, ...).
-2. Sign in as **Doctor** (`doctor@nirogsetu.demo`) → Open Queue → Call Next Patient → Open Digital Consultation → record vitals/diagnosis/follow-up → Issue Digital Prescription → Order Lab Test.
-3. Sign in as **Lab Staff** (`lab@nirogsetu.demo`) → Test Requests / Sample Management → advance status (`requested → sample_collected → in_processing → report_uploaded`) → upload PDF report (stored privately in `server/private_uploads/`).
-4. Return to **Patient** → view Consultation, Prescription, Care Plan reminders, Notifications, and download the verified Lab Report via authorized stream (`GET /api/v1/reports/:id/download`).
-5. Sign in as **Hospital Admin** (`admin@nirogsetu.demo`) → manage departments, doctors, lab staff, patients, and hospital analytics.
-6. Sign in as **Super Admin** (`superadmin@nirogsetu.demo`) → onboard/manage hospitals, provision hospital admins, update platform settings, and review immutable `AuditLog` entries.
+1. **Patient** (`patient@nirogsetu.demo`) → Book Appointment → pick specialty, doctor, date, available slot → confirm → receive atomic token (`T-001`, `T-002`, ...).
+2. **Doctor** (`doctor@nirogsetu.demo`) → Open Queue → Call Next Patient → Digital Consultation (vitals/notes/diagnosis/follow-up) → Issue Prescription → Order Lab Test.
+3. **Lab Staff** (`lab@nirogsetu.demo`) → Test Requests / Sample Management → advance status (`requested → sample_collected → in_processing → verified → report_uploaded`) → upload PDF report to private storage.
+4. **Patient** → view Consultation, Prescription, Follow-Up reminders, Notifications, and download the verified Lab Report via `GET /api/v1/reports/:id/download`.
+5. **Hospital Admin** (`admin@nirogsetu.demo`) → manage departments, doctors, lab staff, patients, and hospital analytics.
+6. **Super Admin** (`superadmin@nirogsetu.demo`) → onboard/manage hospitals, provision hospital admins, update platform settings, and review immutable `AuditLog` entries.
+
+---
+
+## Screenshots
+
+Place genuine synthetic-data screenshots in [docs/screenshots/](docs/screenshots/README.md) following the checklist in [docs/DEMO_AND_SUBMISSION.md](docs/DEMO_AND_SUBMISSION.md). **No screenshots are committed yet** (submission screenshots should be captured after Vercel & Render are reconfigured in live backend mode).
 
 ---
 
 ## Known Limitations
 
-- Public self-registration creates **patient** accounts only; password reset email delivery and MFA are not implemented (no SMTP provider connected).
-- Live frontend currently uses REST API refresh rather than a full `socket.io-client` connection (the backend Socket.IO server is fully implemented with JWT handshake authentication and authorized room joins).
-- Multi-document MongoDB transactions are not used for registration/doctor creation compensating rollbacks so standalone local MongoDB instances work out of the box without requiring a replica set.
-- Uploaded medical files are stored on local disk inside `server/private_uploads/` (gitignored); production deployments should use encrypted private object storage (e.g., S3/GCS with short-lived presigned access).
-- Some secondary admin/lab modals (e.g., creating new doctor/staff accounts from the admin table) can be further wired to the existing `POST /doctors` and `POST /admin/staff` backend endpoints.
+- **Current live deployment gap:** Vercel is still serving Mock/Demo Mode with missing SPA rewrites on deep links, Render `CLIENT_ORIGIN` rejects the Vercel origin (`403`), and the production Atlas DB has 0 hospitals/doctors/departments/lab catalog records (exact dashboard steps in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+- **Socket.IO client:** Backend Socket.IO server is fully implemented with JWT handshake and authorized rooms; the live React frontend currently refreshes via REST (`AppDataContext.refreshAll`).
+- **Auth extras:** Public self-registration creates **patient** accounts only; email password reset (SMTP) and MFA are not implemented.
+- **File storage:** Private disk storage (`server/private_uploads/`) is ephemeral on container hosts like Render; production deployments should migrate to encrypted private object storage (S3/GCS/R2).
+- **Standalone MongoDB compatibility:** Multi-document transactions are intentionally omitted so standalone local MongoDB instances work without requiring a replica set.
+- **Production lint/bundle notices:** `oxlint` reports 7 non-blocking warnings (`react/only-export-components`, `react/set-state-in-effect`); Vite flags the main JS bundle chunk as > 500 kB minified (`1,267.92 kB` / `356.51 kB` gzip).
 
 ---
 
-## Further Documentation
+## Code0 & AI-Assisted Development Summary
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Mermaid system architecture, auth revocation, and private upload/download diagrams.
+Development history verified from repository commits and `.code0/tasks/`:
+- **Initial project baseline (`59ca9a9`):** Five-portal React/Vite frontend with mock data and starter Express server.
+- **Phase 2 via Code0 (`6b28e0cf9fdaa47ee653c43e`, commits `b0af17f`, `aa9d3fa`):** Core Mongoose models, hardened env validation, JWT + `sessionVersion` auth, RBAC middleware, and isolated auth tests.
+- **Phases 3–7 via Code0/Antigravity (`6b296af818b0984e771541b6`, commit `5071abf`):** Full healthcare domain APIs, live frontend integration, private uploads, Socket.IO auth, E2E/security tests, dependency upgrade (`mongoose@9.13.6`), and docs.
+- **Final QA & Readiness Audit (2026-12-22):** Live Render/Vercel/Atlas audit, CORS trailing-slash normalization, production `/health` redaction, `client/vercel.json`, and refreshed documentation & test verification.
+
+Full breakdown with independent inspection & verification notes is in [docs/DEMO_AND_SUBMISSION.md](docs/DEMO_AND_SUBMISSION.md).
+
+---
+
+## Supplementary Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Mermaid system architecture, JWT revocation, and private upload/download diagrams.
 - [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) — Complete REST API reference for `/api/v1`.
-- [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md) — Executed backend, frontend, E2E, security, lint, build, and `npm audit` results.
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Production deployment checklist and environment variable guide.
-- [docs/DEMO_AND_SUBMISSION.md](docs/DEMO_AND_SUBMISSION.md) — 5–10 minute demo script, known limitations, screenshot checklist, and honest AI/CodeZero usage log.
-- [server/README.md](server/README.md) — Backend architecture, Mongoose schema relationships, and commands.
+- [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md) — Executed backend, frontend, lint, build, security, and live deployment verification results.
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Live URLs, required Render/Vercel dashboard settings, and post-deployment checklist.
+- [docs/DEMO_AND_SUBMISSION.md](docs/DEMO_AND_SUBMISSION.md) — 5–10 minute demo walkthrough, Code0 usage log, limitations, screenshots checklist, and submission checklist.
+- [server/README.md](server/README.md) — Backend architecture, Mongoose schema constraints, and API summary.
+- [client/README.md](client/README.md) — Frontend modes, env vars, Vercel SPA rewrite, and commands.

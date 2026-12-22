@@ -1,8 +1,11 @@
 # NirogSetu — REST API Documentation
 
-**Base URL:** `http://localhost:5000/api/v1`  
+**Local Base URL:** `http://localhost:5000/api/v1`  
+**Deployed Base URL:** `https://nirogsetu.onrender.com/api/v1`  
 **Authentication:** `Authorization: Bearer <accessToken>` (HS256 JWT issued by `/auth/login` or `/auth/register`)  
 **Content-Type:** `application/json` (or `multipart/form-data` for file uploads)
+
+> **CORS note:** The deployed Render backend currently rejects `https://nirog-setu-fawn.vercel.app` (`403`) until `CLIENT_ORIGIN=https://nirog-setu-fawn.vercel.app` is set in Render. `server/src/controllers/healthController.js` omits `database.host` and `database.name` in `production` (pending Render redeploy).
 
 **Role Identifiers (Backend):** `patient`, `doctor`, `lab`, `hospital_admin`, `super_admin`  
 *(Frontend maps `hospital_admin → admin` and `super_admin → superadmin`.)*

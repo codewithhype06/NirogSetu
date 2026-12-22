@@ -126,6 +126,8 @@ export function AppRoutes() {
       </Route>
 
       {/* Panel 4: Hospital Admin Portal */}
+      <Route path="/hospital-admin" element={<Navigate to="/admin" replace />} />
+      <Route path="/hospital-admin/*" element={<Navigate to="/admin" replace />} />
       <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminDashboard />} />

@@ -68,8 +68,26 @@ VITE_USE_MOCK=false
 - [ ] Strong unique `JWT_SECRET` confirmed in Render.
 - [ ] `CLIENT_ORIGIN=https://nirog-setu-fawn.vercel.app` saved in Render & redeployed.
 - [ ] `VITE_API_BASE_URL`, `VITE_SOCKET_URL`, and `VITE_USE_MOCK=false` saved in Vercel & redeployed.
-- [ ] Synthetic hospital/department/doctor/lab/admin/super_admin accounts provisioned securely in Atlas (do **not** bypass `seed.js`'s production guard with weak defaults).
+- [ ] Synthetic hospital/department/doctor/lab/admin/super_admin accounts provisioned securely in Atlas via `npm run seed:prod` (see below).
 - [ ] Ephemeral file storage limitation acknowledged (`server/private_uploads/` resets on container restart; migrate to private S3/GCS/R2 bucket for durable storage).
+
+## Safe Idempotent MongoDB Atlas Seeding (`npm run seed:prod`)
+
+`server/src/scripts/seedProduction.js` seeds **2 hospitals**, **4 departments**, **8 lab catalog items**, **7 synthetic role accounts** (`super_admin`, 2 `hospital_admin`, 2 `doctor` + profiles, `lab`, `patient` + profile), and `PlatformSetting` (`global`) **without ever deleting or overwriting existing records**.
+
+- Requires `ALLOW_PROD_SEED=true` when `NODE_ENV=production`.
+- Requires an explicit strong `DEMO_SEED_PASSWORD` (`>= 12` chars, non-placeholder). Never hardcoded or logged.
+- Uses `bcrypt` (cost 12) and `$setOnInsert` upserts. Verified idempotent against `nirogsetu_test` (`Run 1: 2/4/8/7/3 created → Run 2: 0/0/0/0/0 created, 7 reused`).
+
+```cmd
+cd /d C:\Users\ernik\OneDrive\Desktop\NirogSetu\server
+set NODE_ENV=production
+set MONGO_URI=<your-atlas-connection-string>
+set JWT_SECRET=<32+-byte-random-secret>
+set ALLOW_PROD_SEED=true
+set DEMO_SEED_PASSWORD=<strong-unique-password-12+-chars>
+npm run seed:prod
+```
 
 ## Post-Deployment Verification Steps
 

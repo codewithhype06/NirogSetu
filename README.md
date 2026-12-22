@@ -101,10 +101,20 @@ cp .env.example .env
 # Edit server/.env as needed (never commit .env)
 ```
 
-Seed synthetic demo data (idempotent; never drops existing data; refuses to run when `NODE_ENV=production`):
+Seed synthetic demo data (local dev only; idempotent; never drops existing data; refuses to run when `NODE_ENV=production`):
 
 ```bash
 npm run seed
+```
+
+For **MongoDB Atlas / production demo databases**, use the dedicated production-safe idempotent seed script (never overwrites existing records or real patient data; requires explicit `ALLOW_PROD_SEED=true` and a strong `DEMO_SEED_PASSWORD` of >= 12 characters):
+
+```bash
+# Windows CMD (set MONGO_URI to your Atlas URI privately first):
+set NODE_ENV=production
+set ALLOW_PROD_SEED=true
+set DEMO_SEED_PASSWORD=<strong-unique-password-12+-chars>
+npm run seed:prod
 ```
 
 Start the API server:
@@ -180,15 +190,15 @@ cd server
 npm test
 ```
 
-Verified result on 2026-12-22: **`5/5` passed, `0` failed** (`15.6s`, `node --test --test-concurrency=1` covering `auth.test.js`, `domain.test.js`, `e2e.test.js`, and `security.test.js`).
+Verified result on 2026-12-22: **`6/6` passed, `0` failed** (`14.1s`, `node --test --test-concurrency=1` covering `auth.test.js`, `domain.test.js`, `e2e.test.js`, and `security.test.js`).
 
 ### Frontend (`client/`)
 
 ```bash
 cd client
-npm test        # Vitest + React Testing Library — 5/5 passed (35.74s)
-npm run lint    # oxlint — 0 errors, 7 warnings (865ms)
-npm run build   # Vite 8.4.4 production build — passed (8.21s)
+npm test        # Vitest + React Testing Library — 5/5 passed (4.89s)
+npm run lint    # oxlint — 0 errors, 7 warnings (118ms)
+npm run build   # Vite 8.4.4 production build — passed (1.13s)
 ```
 
 ---

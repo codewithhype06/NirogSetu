@@ -9,7 +9,8 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "test": "node --test --test-concurrency=1",
-    "seed": "node src/scripts/seed.js"
+    "seed": "node src/scripts/seed.js",
+    "seed:prod": "node src/scripts/seedProduction.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

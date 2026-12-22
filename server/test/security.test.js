@@ -128,3 +128,27 @@ test('CORS, invalid ObjectId, malformed JSON, and oversized uploads fail safely'
   });
   assert.equal(uploadRes.status, 413);
 });
+
+test('CLIENT_ORIGIN trailing slash is normalized in production', async () => {
+  const fileUrl = `file://${envConfigPath.replace(/\\/g, '/')}`;
+  const { stdout } = await execFileAsync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import { env } from '${fileUrl}'; console.log(JSON.stringify(env.clientOrigins));`,
+    ],
+    {
+      env: {
+        NODE_ENV: 'production',
+        MONGO_URI: 'mongodb://127.0.0.1:27017/nirogsetu_prod',
+        JWT_SECRET: 'a'.repeat(40),
+        CLIENT_ORIGIN: 'https://nirog-setu-fawn.vercel.app/, http://localhost:5173/',
+      },
+    }
+  );
+  assert.deepEqual(JSON.parse(stdout.trim()), [
+    'https://nirog-setu-fawn.vercel.app',
+    'http://localhost:5173',
+  ]);
+});

@@ -10,10 +10,11 @@
 
 | Category | Command | Result | Details |
 | --- | --- | --- | --- |
-| **Backend Auth, Domain, E2E & Security** | `npm --prefix server test` | **PASS (`5/5`, `0` failed)** | `node --test --test-concurrency=1`, `15602ms`, isolated `nirogsetu_test` DB. *(Note: initial run inside sandbox failed with `ETIMEDOUT 127.0.0.1:27017` because sandbox blocks loopback; rerun outside sandbox passed `5/5`.)* |
-| **Frontend Unit & Integration** | `npm --prefix client test` | **PASS (`5/5`, `0` failed)** | Vitest `v5.1.2` + Testing Library (`jsdom`), `35.74s`. |
-| **Frontend Lint** | `npm --prefix client run lint` | **PASS (`0` errors, `7` warnings)** | `oxlint` (97 files, 104 rules, `865ms`). Warnings: `react(only-export-components)` (2) and `react(set-state-in-effect)` (5). |
-| **Frontend Production Build** | `npm --prefix client run build` | **PASS** | Vite `v8.4.4`, 3,382 modules, `8.21s`. Output: `dist/index.html` (`0.80 kB`), `index-*.css` (`40.55 kB`), `index-*.js` (`1,267.92 kB` / `356.51 kB` gzip; chunk > 500 kB warning). |
+| **Backend Auth, Domain, E2E & Security** | `npm --prefix server test` | **PASS (`6/6`, `0` failed)** | `node --test --test-concurrency=1`, `14147ms`, isolated `nirogsetu_test` DB. *(Sandbox blocks loopback `127.0.0.1:27017`; run outside sandbox.)* |
+| **Idempotent Production Seed** | `node server/src/scripts/seedProduction.js` (twice on `nirogsetu_test`) | **PASS** | Guards rejected missing `ALLOW_PROD_SEED=true` and weak passwords (`exit=1`). Run 1 created `2` hospitals, `4` depts, `8` catalog items, `7` users, `3` profiles; Run 2 created `0/0/0/0/0` (`7` reused). |
+| **Frontend Unit & Integration** | `npm --prefix client test` | **PASS (`5/5`, `0` failed)** | Vitest `v5.1.2` + Testing Library (`jsdom`), `4.89s`. |
+| **Frontend Lint** | `npm --prefix client run lint` | **PASS (`0` errors, `7` warnings)** | `oxlint` (97 files, 104 rules, `118ms`). Warnings: `react(only-export-components)` (2) and `react(set-state-in-effect)` (5). |
+| **Frontend Production Build** | `npm --prefix client run build` | **PASS** | Vite `v8.4.4`, 3,382 modules, `1.13s`. Output: `dist/index.html` (`0.80 kB`), `index-*.css` (`40.55 kB`), `index-*.js` (`1,268.08 kB` / `356.53 kB` gzip; chunk > 500 kB warning). |
 
 ### Backend Test Suites Breakdown (`server/test/`)
 1. `test/auth.test.js` — **PASS** (`2313ms`): patient-only registration, duplicate email, role escalation rejection (`400`), bcrypt hashing, login, invalid credentials (`401`), missing/malformed/expired JWT, logout `sessionVersion` revocation, RBAC, hospital tenant scope, patient ownership, inactive user denial, fail-closed Super Admin `AuditLog`.

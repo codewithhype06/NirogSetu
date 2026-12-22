@@ -45,6 +45,12 @@ if (isProduction && clientOrigins.some((origin) => origin === '*')) {
   throw new Error('CLIENT_ORIGIN must not contain wildcard "*" in production.');
 }
 
+if (isProduction && !process.env.CLIENT_ORIGIN) {
+  console.warn(
+    '[NirogSetu CORS] CLIENT_ORIGIN is not set in production; defaulting to http://localhost:5173. Set CLIENT_ORIGIN to your deployed frontend origin (e.g. https://nirog-setu-fawn.vercel.app).'
+  );
+}
+
 if (!isProduction && configuredJwtSecret && !isValidJwtSecret(configuredJwtSecret)) {
   console.warn(
     '[NirogSetu Auth] Ignoring a weak or placeholder JWT_SECRET; using a temporary development key.'

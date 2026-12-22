@@ -1,26 +1,29 @@
-# NirogSetu — Deployment Strategy & Checklist
+# NirogSetu — Deployment Guide & Live Status
 
-This guide prepares NirogSetu for cloud deployment. **No live cloud deployment has been executed yet** because hosting accounts/credentials are not configured in this local environment.
+## Current Live Deployment URLs
 
-## Recommended Stack (Verify Current Pricing/Tiers Before Choosing)
+| Component | Host | URL | Verified Status (2026-12-22) |
+| --- | --- | --- | --- |
+| **Frontend (`client/`)** | Vercel | `https://nirog-setu-fawn.vercel.app` | Deployed, **pending reconfiguration** — currently built in Demo/Mock Mode (`VITE_USE_MOCK !== 'false'`), and direct deep links (`/login`, `/patient`) return `404` until `client/vercel.json` is pushed & redeployed. |
+| **Backend (`server/`)** | Render | `https://nirogsetu.onrender.com` | Live (`NODE_ENV=production`), **pending CORS & health redaction redeploy** — `CLIENT_ORIGIN` currently rejects `https://nirog-setu-fawn.vercel.app` (`403`). |
+| **Health Probe** | Render | `https://nirogsetu.onrender.com/api/v1/health` | HTTP `200`, MongoDB Atlas connected (`readyState: 1`). |
+| **Database** | MongoDB Atlas | `nirogsetu` *(credentials kept private)* | Connected; currently contains 0 hospitals, 0 departments, 0 doctors, and 0 lab catalog items. |
 
-| Component | Recommended Options | Notes |
-| --- | --- | --- |
-| **Frontend (`client/`)** | Vercel or Netlify | Static Vite SPA (`dist/`); configure SPA rewrite (`/* → /index.html`). |
-| **Backend (`server/`)** | Render, Railway, or Fly.io | Node.js >= 20 long-running service for Express + Socket.IO. |
-| **Database** | MongoDB Atlas | Upgraded to `mongoose@9.13.6` (`mongodb@7.9.1`, 0 vulnerabilities). |
-| **Private File Storage** | S3 / GCS / Cloudflare R2 (private bucket) | Recommended for production because ephemeral container disks lose `server/private_uploads/` on restart. Serve strictly through authenticated backend streaming or short-lived presigned URLs. |
+> **Honest status note:** Full live frontend-to-backend integration has **not** yet been verified end-to-end because the Vercel and Render dashboard environment variables listed below still need to be applied and redeployed.
 
 ---
 
-## Production Environment Variables
+## Required Manual Dashboard Settings
 
-### Backend (`server/`)
+### 1. Render Dashboard (`nirogsetu.onrender.com` — Backend)
+
+Set or update these environment variables in Render (never commit real secrets):
+
 ```env
 NODE_ENV=production
 PORT=5000
-CLIENT_ORIGIN=https://your-frontend-domain.example
-MONGO_URI=mongodb+srv://<user>:<password>@<cluster>/nirogsetu_prod
+CLIENT_ORIGIN=https://nirog-setu-fawn.vercel.app
+MONGO_URI=<your-mongodb-atlas-connection-string>
 MONGO_REQUIRED=true
 JWT_SECRET=<cryptographically-random-secret-at-least-32-bytes>
 JWT_EXPIRES_IN=1d
@@ -29,42 +32,49 @@ RATE_LIMIT_WINDOW_MS=900000
 RATE_LIMIT_MAX=300
 AUTH_RATE_LIMIT_MAX=30
 ```
-*(Backend **fails closed on startup** if `MONGO_URI` is missing, `JWT_SECRET` is weak/placeholder/short, or `CLIENT_ORIGIN` contains `*`.)*
 
-### Frontend (`client/`)
+- **Build command:** `npm ci` (or `npm install`) with Root Directory `server` (or `npm ci --prefix server` from repo root).
+- **Start command:** `npm start` (`node src/server.js`).
+- **Health check path:** `/api/v1/health`.
+- The backend **fails closed on startup** in production if `MONGO_URI` is missing, `JWT_SECRET` is weak/placeholder/short (< 32 bytes), or `CLIENT_ORIGIN` contains `*`.
+- `server/src/config/env.js` trims whitespace and strips trailing slashes from `CLIENT_ORIGIN` entries.
+- `server/src/controllers/healthController.js` omits `database.host` and `database.name` in `production` once redeployed.
+
+### 2. Vercel Dashboard (`nirog-setu-fawn.vercel.app` — Frontend)
+
+Set these environment variables in **Project Settings → Environment Variables** (Production):
+
 ```env
-VITE_API_BASE_URL=https://your-api-domain.example/api/v1
-VITE_SOCKET_URL=https://your-api-domain.example
+VITE_API_BASE_URL=https://nirogsetu.onrender.com/api/v1
+VITE_SOCKET_URL=https://nirogsetu.onrender.com
 VITE_USE_MOCK=false
 ```
 
----
-
-## Build & Start Commands
-
-- **Backend:**
-  - Install: `npm ci --prefix server` (or `cd server && npm install`)
-  - Start: `npm --prefix server start` (`node src/server.js`)
-  - Health probe path: `/api/v1/health`
-- **Frontend:**
-  - Install: `cd client && npm install`
-  - Build: `npm run build` (outputs `dist/`)
+- **Root Directory:** `client`
+- **Build command:** `npm run build`
+- **Output directory:** `dist`
+- **SPA Rewrite:** [client/vercel.json](../client/vercel.json) rewrites `/(.*)` → `/index.html` so direct loads/refreshes on `/login`, `/register`, `/patient`, `/doctor`, `/lab`, `/admin`, and `/super-admin` return HTTP `200`.
+- **Important:** Vite reads `VITE_*` variables only at **build time**. Trigger a **fresh production redeploy** after saving them.
 
 ---
 
 ## Pre-Deployment Checklist
 
-- [ ] Strong unique `JWT_SECRET` generated (`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`).
-- [ ] `CLIENT_ORIGIN` set to the exact HTTPS frontend domain (no trailing slash, no `*`).
-- [ ] `VITE_USE_MOCK=false` set in frontend build environment.
-- [ ] Local `.env` files remain uncommitted (`.gitignore` verified).
-- [ ] No synthetic demo seed (`npm run seed`) run against production (`seed.js` refuses `NODE_ENV=production`).
-- [ ] Private file storage strategy chosen (do not make lab report bucket public).
-- [x] Mongoose upgraded to `9.13.6` (`mongodb@7.9.1`, `0` vulnerabilities in `npm audit`).
+- [x] `client/vercel.json` added for React Router SPA fallback (needs commit/push + Vercel redeploy).
+- [x] `server/src/controllers/healthController.js` hides `database.host` and `database.name` when `NODE_ENV=production` (needs commit/push + Render redeploy).
+- [x] `server/src/config/env.js` normalizes trailing slashes on `CLIENT_ORIGIN` (needs commit/push + Render redeploy).
+- [x] Local `.env` files excluded by `.gitignore` (verified zero tracked secrets).
+- [x] Mongoose `9.13.6` installed (`0` production vulnerabilities reported previously; re-audit as needed).
+- [ ] Strong unique `JWT_SECRET` confirmed in Render.
+- [ ] `CLIENT_ORIGIN=https://nirog-setu-fawn.vercel.app` saved in Render & redeployed.
+- [ ] `VITE_API_BASE_URL`, `VITE_SOCKET_URL`, and `VITE_USE_MOCK=false` saved in Vercel & redeployed.
+- [ ] Synthetic hospital/department/doctor/lab/admin/super_admin accounts provisioned securely in Atlas (do **not** bypass `seed.js`'s production guard with weak defaults).
+- [ ] Ephemeral file storage limitation acknowledged (`server/private_uploads/` resets on container restart; migrate to private S3/GCS/R2 bucket for durable storage).
 
-## Post-Deployment Verification
+## Post-Deployment Verification Steps
 
-1. `GET https://<api>/api/v1/health` returns `200` with `database.state: "connected"`.
-2. Open `https://<frontend>/login`, confirm green **"Live MERN Backend Connected"** badge.
-3. Register a synthetic patient, verify reload persistence, book/cancel an appointment, and confirm unauthorized role routes redirect safely.
-4. Confirm browser console and server logs contain no critical errors or leaked secrets.
+1. `GET https://nirogsetu.onrender.com/api/v1/health` returns `200` with `database: { state: "connected", readyState: 1 }` (no `host` or `name`).
+2. `OPTIONS https://nirogsetu.onrender.com/api/v1/auth/login` with `Origin: https://nirog-setu-fawn.vercel.app` returns `204`/`200` with `Access-Control-Allow-Origin: https://nirog-setu-fawn.vercel.app`.
+3. Direct load of `https://nirog-setu-fawn.vercel.app/login` returns HTTP `200` and displays the **"Live MERN Backend Connected"** badge.
+4. Register a synthetic patient, refresh `/patient` (no 404), update profile, book/cancel an appointment, and confirm persistence across logout/login.
+5. Verify all 5 role portals, unauthorized redirects, and zero console/CORS errors.
